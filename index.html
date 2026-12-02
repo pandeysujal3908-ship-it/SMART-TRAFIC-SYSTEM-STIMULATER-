@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Traffic Fine System — Traditional vs Proposed AI Simulator</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Top Control Bar */
+    header {
+      background: linear-gradient(90deg, #0f172a, #1e293b);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .brand span.badge { background: rgba(56,189,248,0.18); color: var(--accent); border: 1px solid rgba(56,189,248,0.4); font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; }
+    .brand p { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    .mode-tabs { display: flex; background: #090d16; padding: 4px; border-radius: 10px; border: 1px solid var(--border); gap: 4px; }
+    .mode-tabs button {
+      background: transparent; color: var(--muted); border: none; padding: 7px 13px; border-radius: 7px;
+      font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: 0.2s;
+    }
+    .mode-tabs button.active { background: var(--accent); color: #090d16; }
+
+    .header-actions { display: flex; gap: 8px; }
+    .btn-outline {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Scenario Injection Toolbar */
+    .toolbar {
+      background: #0f172a; border-bottom: 1px solid var(--border); padding: 10px 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .trigger-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .trigger-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-right: 4px; }
+    .btn-trigger {
+      border: none; padding: 8px 13px; border-radius: 8px; font-size: 0.8rem; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; gap: 6px; transition: transform 0.12s, opacity 0.2s;
+    }
+    .btn-trigger:active { transform: scale(0.97); }
+    .btn-red { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+    .btn-red:hover { background: rgba(239,68,68,0.3); }
+    .btn-amber { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
+    .btn-amber:hover { background: rgba(245,158,11,0.3); }
+    .btn-purple { background: rgba(168,85,247,0.18); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.5); }
+    .btn-purple:hover { background: rgba(168,85,247,0.3); }
+    .btn-signal { background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.45); }
+
+    /* Main Arena */
+    main { padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+    .arena { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .arena.single-trad { grid-template-columns: 1fr; }
+    .arena.single-prop { grid-template-columns: 1fr; }
+    .arena.single-trad .card-prop, .arena.single-prop .card-trad { display: none; }
+
+    .sim-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .card-header {
+      padding: 11px 15px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-header h2 { font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .pill { font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+    .pill-trad { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+    .pill-prop { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.4); }
+
+    canvas { width: 100%; height: 300px; background: #0f172a; display: block; }
+
+    /* AI Pipeline Bar */
+    .pipeline {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+      padding: 10px 12px; background: #090e1a; border-top: 1px solid var(--border);
+    }
+    .pipe-step {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 8px; text-align: center; font-size: 0.7rem; color: var(--muted); transition: 0.25s;
+    }
+    .pipe-step strong { display: block; color: var(--text); font-size: 0.74rem; margin-bottom: 2px; }
+    .pipe-step.active { border-color: var(--green); background: rgba(34,197,94,0.15); color: #bbf7d0; box-shadow: 0 0 12px rgba(34,197,94,0.25); }
+
+    .status-strip {
+      padding: 9px 14px; font-size: 0.78rem; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; background: #0d1424;
+    }
+
+    /* Bottom Grid: KPIs + Challan Ledger + SMS Preview */
+    .bottom-grid { display: grid; grid-template-columns: 1.15fr 1.25fr 0.9fr; gap: 16px; }
+    .box { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .box h3 { font-size: 0.88rem; font-weight: 700; margin-bottom: 10px; color: #e2e8f0; display: flex; justify-content: space-between; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { padding: 8px 8px; text-align: left; border-bottom: 1px solid #1e293b; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; }
+    .val-bad { color: #f87171; font-weight: 700; }
+    .val-good { color: #4ade80; font-weight: 700; }
+
+    .ledger-list { max-height: 185px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+    .ledger-item {
+      background: #0f172a; border: 1px solid #1e293b; border-left: 3px solid var(--accent);
+      border-radius: 8px; padding: 8px 10px; font-size: 0.76rem; display: flex; justify-content: space-between; align-items: center;
+    }
+    .ledger-item.missed { border-left-color: var(--red); opacity: 0.85; }
+
+    /* Phone SMS Mockup */
+    .sms-card {
+      background: #090e1a; border: 1px solid #334155; border-radius: 12px; padding: 11px;
+      font-size: 0.76rem; line-height: 1.45; color: #e2e8f0;
+    }
+    .sms-sender { font-size: 0.7rem; color: var(--accent); font-weight: 700; margin-bottom: 5px; display: flex; justify-content: space-between; }
+    .upi-btn {
+      margin-top: 8px; display: inline-block; background: var(--green); color: #052e16;
+      font-weight: 800; font-size: 0.72rem; padding: 4px 10px; border-radius: 6px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.82); display: none;
+      align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      max-width: 680px; width: 100%; padding: 22px; max-height: 85vh; overflow-y: auto;
+    }
+    .modal h2 { font-size: 1.1rem; margin-bottom: 10px; color: var(--accent); }
+    .modal p, .modal li { font-size: 0.84rem; color: #cbd5e1; line-height: 1.55; margin-bottom: 8px; }
+    .modal ul { padding-left: 18px; }
+
+    @media (max-width: 1024px) {
+      .arena, .bottom-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>🚦 Smart Traffic Fine System Simulator <span class="badge">India e-Challan & ANPR Prototype</span></h1>
+    <p>Side-by-Side Comparison: Traditional Manual Policing vs. Proposed Edge-AI + ANPR Automated System</p>
+  </div>
+  <div class="mode-tabs">
+    <button class="active" onclick="setView('split', this)">Split Comparison</button>
+    <button onclick="setView('prop', this)">Proposed AI System</button>
+    <button onclick="setView('trad', this)">Traditional System</button>
+  </div>
+  <div class="header-actions">
+    <button class="btn-outline" onclick="toggleModal(true)">📘 Viva & Architecture Notes</button>
+    <button class="btn-outline" onclick="resetStats()">↺ Reset Metrics</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="trigger-group">
+    <span class="trigger-label">Inject Violation:</span>
+    <button class="btn-trigger btn-red" onclick="injectViolation('RED_LIGHT')">🚨 Signal Jump (₹1,000)</button>
+    <button class="btn-trigger btn-amber" onclick="injectViolation('OVERSPEED')">⚡ Overspeeding &gt;60 km/h (₹2,000)</button>
+    <button class="btn-trigger btn-purple" onclick="injectViolation('NO_HELMET')">🏍️ No Helmet 2-Wheeler (₹1,000)</button>
+  </div>
+  <div class="trigger-group">
+    <span class="trigger-label">Signal Control:</span>
+    <button class="btn-trigger btn-signal" id="sigBtn" onclick="toggleSignal()">Signal: <span id="sigText">RED (Stop)</span></button>
+  </div>
+</div>
+
+<main>
+  <section class="arena" id="arena">
+    <!-- Traditional Manual Policing -->
+    <div class="sim-card card-trad">
+      <div class="card-header">
+        <h2>👮 Traditional Manual Policing</h2>
+        <span class="pill pill-trad">Line-of-Sight • Manual Stop</span>
+      </div>
+      <canvas id="tradCanvas" width="640" height="300"></canvas>
+      <div class="status-strip">
+        <span id="tradStatus">Status: Officer watching single lane (~25% coverage)</span>
+        <strong style="color:#fbbf24" id="tradQueue">Lane Delay: 0s</strong>
+      </div>
+    </div>
+
+    <!-- Proposed Smart AI + ANPR System -->
+    <div class="sim-card card-prop">
+      <div class="card-header">
+        <h2>🤖 Proposed Smart AI + ANPR e-Challan</h2>
+        <span class="pill pill-prop">YOLOv8 + OCR + Vahan API</span>
+      </div>
+      <canvas id="propCanvas" width="640" height="300"></canvas>
+      <div class="pipeline" id="aiPipeline">
+        <div class="pipe-step" id="step1"><strong>1. Capture</strong>4K IR Camera</div>
+        <div class="pipe-step" id="step2"><strong>2. Detect</strong>YOLOv8 + Radar</div>
+        <div class="pipe-step" id="step3"><strong>3. ANPR OCR</strong>Plate Read</div>
+        <div class="pipe-step" id="step4"><strong>4. Vahan DB</strong>Owner Lookup</div>
+        <div class="pipe-step" id="step5"><strong>5. e-Challan</strong>SMS + UPI Link</div>
+      </div>
+      <div class="status-strip">
+        <span id="propStatus">Status: Multi-lane AI surveillance active (98.5% accuracy)</span>
+        <strong style="color:#4ade80">Processing Time: 1.8s</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="bottom-grid">
+    <!-- Live KPI Table -->
+    <div class="box">
+      <h3>📊 Real-Time Performance Comparison</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>Traditional</th>
+            <th>Proposed AI</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Violations Detected</td>
+            <td class="val-bad" id="kpiTradDet">0</td>
+            <td class="val-good" id="kpiPropDet">0</td>
+          </tr>
+          <tr>
+            <td>Violations Missed</td>
+            <td class="val-bad" id="kpiTradMiss">0</td>
+            <td class="val-good" id="kpiPropMiss">0</td>
+          </tr>
+          <tr>
+            <td>Capture Efficiency</td>
+            <td class="val-bad" id="kpiTradRate">0%</td>
+            <td class="val-good" id="kpiPropRate">100%</td>
+          </tr>
+          <tr>
+            <td>Fine Revenue (₹)</td>
+            <td class="val-bad" id="kpiTradRev">₹0</td>
+            <td class="val-good" id="kpiPropRev">₹0</td>
+          </tr>
+          <tr>
+            <td>Traffic Stoppage</td>
+            <td class="val-bad">High (Manual Pull-Over)</td>
+            <td class="val-good">Zero (Non-Intrusive)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Live Violation & e-Challan Feed -->
+    <div class="box">
+      <h3>🧾 Live Violation & e-Challan Ledger <span style="font-size:0.72rem;color:#94a3b8" id="totalEvents">0 Events</span></h3>
+      <div class="ledger-list" id="ledgerList">
+        <div class="ledger-item">
+          <span>System initialized. Click any <b>Inject Violation</b> button above to test both models.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vahan SMS & UPI Notification Preview -->
+    <div class="box">
+      <h3>📱 Instant Citizen SMS Alert (Proposed)</h3>
+      <div class="sms-card" id="smsBox">
+        <div class="sms-sender"><span>VM-VAHANECHALLAN</span><span>Now</span></div>
+        <div id="smsBody">
+          No active challan yet. Trigger a violation to preview automated MoRTH / Vahan SMS &amp; UPI payment notice.
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Viva & Architecture Modal -->
+<div class="modal-backdrop" id="infoModal">
+  <div class="modal">
+    <h2>📘 Smart Traffic Fine System — Project Architecture & Viva Guide</h2>
+    <p><strong>1. Problem with Traditional Policing:</strong> Relies on physical presence of traffic constables at junctions. An officer can only monitor one lane at a time (~25% capture efficiency), stopping a vehicle causes bottleneck congestion, and night/high-speed violations frequently go unrecorded.</p>
+    <p><strong>2. Proposed Edge-AI + ANPR Pipeline:</strong></p>
+    <ul>
+      <li><strong>Edge Camera &amp; Doppler Radar:</strong> Captures 60 FPS video and measures exact vehicle speed across all lanes simultaneously.</li>
+      <li><strong>Computer Vision (YOLOv8):</strong> Detects red-light stop-line crossings, overspeeding (&gt;60 km/h), and two-wheeler riders without helmets.</li>
+      <li><strong>ANPR (Automatic Number Plate Recognition):</strong> Crops the HSRP (High Security Registration Plate) and extracts alphanumeric text via OCR.</li>
+      <li><strong>Vahan / Sarathi Integration:</strong> Matches registration number with owner details and dispatches an automated e-Challan with photographic proof and UPI payment link within 2 seconds.</li>
+    </ul>
+    <button class="btn-outline" style="margin-top:10px" onclick="toggleModal(false)">Close Notes</button>
+  </div>
+</div>
+
+<script>
+  const plates = [
+    { plate: "MH-02-AB-1234", owner: "Rohan Sharma", type: "Sedan", color: "#38bdf8" },
+    { plate: "DL-04-CA-9912", owner: "Priya Verma", type: "SUV", color: "#f472b6" },
+    { plate: "KA-05-MN-3310", owner: "Karthik Nair", type: "2-Wheeler", color: "#a855f7" },
+    { plate: "MH-12-PQ-4510", owner: "Sneha Kulkarni", type: "Hatchback", color: "#22c55e" },
+    { plate: "GJ-01-XY-7741", owner: "Amit Patel", type: "2-Wheeler", color: "#fb923c" }
+  ];
+
+  let isRedSignal = true;
+  let officerBusyTimer = 0;
+  let stats = { total: 0, tradDet: 0, tradMiss: 0, propDet: 0, tradRev: 0, propRev: 0 };
+
+  const tradCanvas = document.getElementById("tradCanvas");
+  const propCanvas = document.getElementById("propCanvas");
+  const tCtx = tradCanvas.getContext("2d");
+  const pCtx = propCanvas.getContext("2d");
+
+  let vehicles = [
+    { id: 1, lane: 0, x: 40, speed: 2.2, baseSpeed: 2.2, plate: "MH-02-AB-1234", color: "#38bdf8", violation: null, fine: 0, caughtTrad: false, caughtProp: false, stoppedByCop: false, isBike: false },
+    { id: 2, lane: 1, x: 220, speed: 2.0, baseSpeed: 2.0, plate: "DL-04-CA-9912", color: "#94a3b8", violation: null, fine: 0, caughtTrad: false, caughtProp: false, stoppedByCop: false, isBike: false },
+    { id: 3, lane: 2, x: 110, speed: 2.4, baseSpeed: 2.4, plate: "MH-12-PQ-4510", color: "#22c55e", violation: null, fine: 0, caughtTrad: false, caughtProp: false, stoppedByCop: false, isBike: false }
+  ];
+
+  // Auto-cycle signal every 9 seconds
+  setInterval(() => {
+    isRedSignal = !isRedSignal;
+    updateSignalUI();
+  }, 9000);
+
+  function toggleSignal() {
+    isRedSignal = !isRedSignal;
+    updateSignalUI();
+  }
+
+  function updateSignalUI() {
+    const sigText = document.getElementById("sigText");
+    const sigBtn = document.getElementById("sigBtn");
+    if (isRedSignal) {
+      sigText.textContent = "RED (Stop)";
+      sigBtn.style.background = "rgba(239,68,68,0.22)";
+      sigBtn.style.color = "#fca5a5";
+    } else {
+      sigText.textContent = "GREEN (Go)";
+      sigBtn.style.background = "rgba(34,197,94,0.2)";
+      sigBtn.style.color = "#86efac";
+    }
+  }
+  updateSignalUI();
+
+  function setView(mode, btn) {
+    document.querySelectorAll(".mode-tabs button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const arena = document.getElementById("arena");
+    arena.className = "arena";
+    if (mode === "trad") arena.classList.add("single-trad");
+    if (mode === "prop") arena.classList.add("single-prop");
+  }
+
+  function toggleModal(show) {
+    document.getElementById("infoModal").style.display = show ? "flex" : "none";
+  }
+
+  function resetStats() {
+    stats = { total: 0, tradDet: 0, tradMiss: 0, propDet: 0, tradRev: 0, propRev: 0 };
+    officerBusyTimer = 0;
+    document.getElementById("ledgerList").innerHTML = "";
+    updateKPIs();
+  }
+
+  function injectViolation(type) {
+    const sample = type === "NO_HELMET"
+      ? plates[2]
+      : plates[Math.floor(Math.random() * plates.length)];
+
+    let fine = 1000, label = "Red Light Jump", speed = 3.4, lane = Math.floor(Math.random() * 3);
+    if (type === "RED_LIGHT") {
+      isRedSignal = true;
+      updateSignalUI();
+      label = "Signal Jump";
+      fine = 1000;
+      speed = 3.5;
+    } else if (type === "OVERSPEED") {
+      label = "Overspeeding (88 km/h)";
+      fine = 2000;
+      speed = 5.4;
+    } else if (type === "NO_HELMET") {
+      label = "No Helmet (2-Wheeler)";
+      fine = 1000;
+      speed = 3.2;
+    }
+
+    vehicles.push({
+      id: Date.now() + Math.random(),
+      lane,
+      x: -50,
+      speed,
+      baseSpeed: speed,
+      plate: sample.plate,
+      owner: sample.owner,
+      color: type === "RED_LIGHT" ? "#ef4444" : type === "OVERSPEED" ? "#f59e0b" : "#a855f7",
+      violation: label,
+      fine,
+      caughtTrad: false,
+      caughtProp: false,
+      stoppedByCop: false,
+      isBike: type === "NO_HELMET"
+    });
+  }
+
+  function triggerAIPipeline(v) {
+    const steps = ["step1", "step2", "step3", "step4", "step5"];
+    steps.forEach((id, idx) => {
+      setTimeout(() => {
+        document.getElementById(id).classList.add("active");
+        if (idx === steps.length - 1) {
+          setTimeout(() => steps.forEach(s => document.getElementById(s).classList.remove("active")), 1400);
+        }
+      }, idx * 240);
+    });
+
+    const challanId = "MH" + Math.floor(10000000 + Math.random() * 90000000);
+    document.getElementById("propStatus").textContent = `AI Captured: ${v.plate} — ${v.violation} (e-Challan #${challanId})`;
+    document.getElementById("smsBody").innerHTML = `
+      <strong>e-Challan #${challanId}</strong> issued for vehicle <strong>${v.plate}</strong>.<br/>
+      Offence: <b>${v.violation}</b> | Fine: <b>₹${v.fine.toLocaleString("en-IN")}</b><br/>
+      Location: Western Express Hwy Jn-4.<br/>
+      <span class="upi-btn">Pay Now via UPI / Parivahan</span>
+    `;
+  }
+
+  function logEvent(v, tradCaught) {
+    stats.total++;
+    stats.propDet++;
+    stats.propRev += v.fine;
+
+    if (tradCaught) {
+      stats.tradDet++;
+      stats.tradRev += v.fine;
+    } else {
+      stats.tradMiss++;
+    }
+
+    const list = document.getElementById("ledgerList");
+    const item = document.createElement("div");
+    item.className = "ledger-item" + (tradCaught ? "" : " missed");
+    item.innerHTML = `
+      <div>
+        <strong>${v.plate}</strong> • ${v.violation} (₹${v.fine.toLocaleString("en-IN")})<br/>
+        <span style="color:#94a3b8">AI System: <b style="color:#4ade80">✔ e-Challan Sent</b> | Manual Cop: ${tradCaught ? '<b style="color:#fbbf24">✔ Stopped</b>' : '<b style="color:#f87171">✘ Escaped</b>'}</span>
+      </div>
+      <span style="font-size:0.7rem;color:#94a3b8">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</span>
+    `;
+    list.prepend(item);
+    document.getElementById("totalEvents").textContent = `${stats.total} Events`;
+    updateKPIs();
+  }
+
+  function updateKPIs() {
+    document.getElementById("kpiTradDet").textContent = stats.tradDet;
+    document.getElementById("kpiPropDet").textContent = stats.propDet;
+    document.getElementById("kpiTradMiss").textContent = stats.tradMiss;
+    document.getElementById("kpiPropMiss").textContent = 0;
+    const tradRate = stats.total === 0 ? 0 : Math.round((stats.tradDet / stats.total) * 100);
+    document.getElementById("kpiTradRate").textContent = tradRate + "%";
+    document.getElementById("kpiPropRate").textContent = "100%";
+    document.getElementById("kpiTradRev").textContent = "₹" + stats.tradRev.toLocaleString("en-IN");
+    document.getElementById("kpiPropRev").textContent = "₹" + stats.propRev.toLocaleString("en-IN");
+  }
+
+  function drawRoad(ctx, isAI) {
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, 640, 300);
+
+    // Asphalt road
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(0, 55, 640, 190);
+
+    // Lane dividers
+    ctx.strokeStyle = "#475569";
+    ctx.setLineDash([16, 14]);
+    ctx.lineWidth = 2;
+    [118, 182].forEach(y => {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(640, y); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // Stop line + Zebra crossing
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(360, 55, 6, 190);
+    for (let y = 62; y < 240; y += 22) {
+      ctx.fillStyle = "rgba(248,250,252,0.28)";
+      ctx.fillRect(374, y, 28, 12);
+    }
+
+    // Traffic Signal Post
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(352, 10, 22, 38);
+    ctx.beginPath();
+    ctx.arc(363, 21, 6, 0, Math.PI * 2);
+    ctx.fillStyle = isRedSignal ? "#ef4444" : "#334155";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(363, 37, 6, 0, Math.PI * 2);
+    ctx.fillStyle = !isRedSignal ? "#22c55e" : "#334155";
+    ctx.fill();
+
+    if (!isAI) {
+      // Traffic Officer & narrow vision cone (only bottom lane)
+      ctx.fillStyle = officerBusyTimer > 0 ? "rgba(239,68,68,0.12)" : "rgba(250,204,21,0.14)";
+      ctx.beginPath();
+      ctx.moveTo(420, 262);
+      ctx.lineTo(310, 185);
+      ctx.lineTo(455, 185);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = officerBusyTimer > 0 ? "#ef4444" : "#facc15";
+      ctx.beginPath();
+      ctx.arc(420, 265, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(officerBusyTimer > 0 ? "👮 Officer Busy Writing Challan!" : "👮 Officer (Single-Lane View)", 290, 288);
+    } else {
+      // Overhead AI Gantry + Multi-Lane Radar/Camera FOV
+      ctx.fillStyle = "rgba(56,189,248,0.10)";
+      ctx.beginPath();
+      ctx.moveTo(363, 48);
+      ctx.lineTo(240, 245);
+      ctx.lineTo(500, 245);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(344, 44, 38, 10);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("📡 4K ANPR + Doppler Radar (All 3 Lanes)", 265, 288);
+    }
+  }
+
+  function loop() {
+    if (officerBusyTimer > 0) {
+      officerBusyTimer--;
+      document.getElementById("tradQueue").textContent = `Lane Delay: ${Math.ceil(officerBusyTimer / 30)}s (Pull-over)`;
+    } else {
+      document.getElementById("tradQueue").textContent = "Lane Delay: 0s";
+    }
+
+    drawRoad(tCtx, false);
+    drawRoad(pCtx, true);
+
+    const laneY = [72, 136, 198];
+
+    vehicles.forEach(v => {
+      const y = laneY[v.lane];
+
+      // Normal vehicles obey Red Light before stop line (x = 310)
+      if (!v.violation && isRedSignal && v.x > 275 && v.x < 318) {
+        v.speed = 0;
+      } else if (!v.stoppedByCop) {
+        v.speed = v.baseSpeed;
+      }
+
+      // Traditional Pull-over slowdown if cop caught this vehicle
+      if (v.stoppedByCop && officerBusyTimer > 0) {
+        v.speed = 0;
+      } else {
+        v.stoppedByCop = false;
+      }
+
+      v.x += v.speed;
+
+      // Detection trigger around junction zone (x > 365)
+      if (v.violation && v.x > 365 && !v.caughtProp) {
+        v.caughtProp = true;
+        // Traditional officer catches ONLY if in lane 2 (nearest officer) AND officer isn't busy
+        const tradCaught = (v.lane === 2 && officerBusyTimer === 0);
+        if (tradCaught) {
+          v.caughtTrad = true;
+          v.stoppedByCop = true;
+          officerBusyTimer = 210; // ~3.5 seconds busy writing manual challan
+          document.getElementById("tradStatus").textContent = `Officer stopped ${v.plate} — busy writing manual receipt!`;
+        } else {
+          document.getElementById("tradStatus").textContent = `Missed ${v.plate}! (${officerBusyTimer > 0 ? "Officer occupied" : "Out of line-of-sight"})`;
+        }
+        triggerAIPipeline(v);
+        logEvent(v, tradCaught);
+      }
+
+      // Draw on Traditional Canvas
+      drawVehicle(tCtx, v, y, false);
+      // Draw on Proposed AI Canvas
+      drawVehicle(pCtx, v, y, true);
+    });
+
+    // Recycle normal vehicles & remove finished violation vehicles
+    vehicles = vehicles.filter(v => {
+      if (v.x > 690) {
+        if (!v.violation) {
+          v.x = -60;
+          return true;
+        }
+        return false;
+      }
+      return true;
+    });
+
+    requestAnimationFrame(loop);
+  }
+
+  function drawVehicle(ctx, v, y, isAI) {
+    const w = v.isBike ? 34 : 52;
+    const h = v.isBike ? 18 : 26;
+
+    ctx.fillStyle = v.color;
+    ctx.beginPath();
+    ctx.roundRect(v.x, y, w, h, 5);
+    ctx.fill();
+
+    // Plate tag
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(v.x, y - 14, 76, 12);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 9px monospace";
+    ctx.fillText(v.plate, v.x + 3, y - 5);
+
+    // AI Bounding Box & Telemetry Overlay
+    if (isAI) {
+      ctx.strokeStyle = v.violation ? "#ef4444" : "#22c55e";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(v.x - 4, y - 4, w + 8, h + 8);
+      if (v.violation) {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(v.x - 4, y + h + 5, 92, 13);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 9px sans-serif";
+        ctx.fillText("AI ALERT: " + v.violation.split(" ")[0], v.x - 1, y + h + 14);
+      }
+    }
+  }
+
+  loop();
+</script>
+</body>
+</html>
